@@ -13,9 +13,9 @@
     <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="11.0.0" />
-    <PackageVersion Include="Novolis.Mapping" Version="2026.1.*" />
-    <PackageVersion Include="Novolis.Messaging.Channels" Version="2026.1.*" />
-    <PackageVersion Include="Novolis.Scheduling" Version="2026.1.*" />
+    <PackageVersion Include="Novolis.Mapping" Version="2027.0.*" />
+    <PackageVersion Include="Novolis.Messaging.Channels" Version="2027.0.*" />
+    <PackageVersion Include="Novolis.Scheduling" Version="2027.0.*" />
     <PackageVersion Include="TUnit" Version="1.75.0" />
   </ItemGroup>
 </Project>

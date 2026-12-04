@@ -118,4 +118,4 @@ dotnet run --project tests/Novolis.WorkflowEngine.Unit/Novolis.WorkflowEngine.Un
 
 ## Support
 
-Pre-release packages use the `2026.1.*` version line on GitHub Packages.
+Pre-release packages use the `2027.0.*` version line on GitHub Packages.
