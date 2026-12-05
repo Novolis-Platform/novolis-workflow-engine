@@ -37,57 +37,23 @@ public sealed class WorkflowEngine(
             runId,
             startedAt);
 
-        try
+        if (input is null || !definition.InputType.IsInstanceOfType(input))
         {
-            if (input is null || !definition.InputType.IsInstanceOfType(input))
-            {
-                throw new WorkflowContractException(
-                    definition.Name,
-                    definition.InputType,
-                    input);
-            }
+            throw new WorkflowContractException(
+                definition.Name,
+                definition.InputType,
+                input);
+        }
 
-            WorkflowDelegate pipeline = (value, currentContext, token) =>
-                definition.ExecuteAsync(services, value, currentContext, token);
-            for (var index = definition.MiddlewareTypes.Count - 1; index >= 0; index--)
-            {
-                var next = pipeline;
-                var middlewareType = definition.MiddlewareTypes[index];
-                var middleware =
-                    (IWorkflowMiddleware)services.GetRequiredService(middlewareType);
-                pipeline = (value, currentContext, token) =>
-                    middleware.InvokeAsync(value, currentContext, next, token);
-            }
-
-            await pipeline(input, context, cancellationToken).ConfigureAwait(false);
-            var completedAt = timeProvider.GetUtcNow();
-            return new WorkflowExecutionResult(
-                definition.Name,
-                runId,
-                WorkflowStatus.Succeeded,
-                startedAt,
-                completedAt,
-                null);
-        }
-        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
-        {
-            return new WorkflowExecutionResult(
-                definition.Name,
-                runId,
-                WorkflowStatus.Canceled,
-                startedAt,
-                timeProvider.GetUtcNow(),
-                exception);
-        }
-        catch (Exception exception)
-        {
-            return new WorkflowExecutionResult(
-                definition.Name,
-                runId,
-                WorkflowStatus.Failed,
-                startedAt,
-                timeProvider.GetUtcNow(),
-                exception);
-        }
+        var pipeline = WorkflowEnginePipelineBuilder.Build(definition, services);
+        return await WorkflowEngineExecution.RunAsync(
+            definition,
+            runId,
+            startedAt,
+            input,
+            context,
+            pipeline,
+            cancellationToken,
+            timeProvider).ConfigureAwait(false);
     }
 }

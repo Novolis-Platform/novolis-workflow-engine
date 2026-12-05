@@ -131,99 +131,14 @@ public sealed class FlowGraph
     public FlowGraphConnectionResult TryConnect(
         EdgeId edgeId,
         FlowPortReference source,
-        FlowPortReference destination)
-    {
-        var diagnostics = new List<FlowGraphDiagnostic>();
-        if (_connections.Any(connection => connection.Id == edgeId))
-        {
-            diagnostics.Add(new FlowGraphDiagnostic(
-                FlowGraphDiagnosticCode.DuplicateConnectionId,
-                FlowGraphDiagnosticSeverity.Error,
-                $"A connection with identity '{edgeId}' already exists.",
-                EdgeId: edgeId));
-        }
-
-        var sourceNode = _nodes.FirstOrDefault(node => node.Id == source.NodeId);
-        var destinationNode = _nodes.FirstOrDefault(node => node.Id == destination.NodeId);
-        PortDescriptor? sourcePort = null;
-        PortDescriptor? destinationPort = null;
-
-        if (sourceNode is null)
-        {
-            diagnostics.Add(new FlowGraphDiagnostic(
-                FlowGraphDiagnosticCode.MissingSourceNode,
-                FlowGraphDiagnosticSeverity.Error,
-                $"Connection '{edgeId}' refers to missing source node '{source.NodeId}'.",
-                NodeId: source.NodeId,
-                EdgeId: edgeId,
-                SourcePort: source.PortId,
-                DestinationPort: destination.PortId));
-        }
-        else if (!sourceNode.Descriptor.TryGetPort(source.PortId, out sourcePort))
-        {
-            diagnostics.Add(new FlowGraphDiagnostic(
-                FlowGraphDiagnosticCode.MissingSourcePort,
-                FlowGraphDiagnosticSeverity.Error,
-                $"Node '{source.NodeId}' has no source port '{source.PortId}'.",
-                NodeId: source.NodeId,
-                EdgeId: edgeId,
-                SourcePort: source.PortId,
-                DestinationPort: destination.PortId));
-        }
-
-        if (destinationNode is null)
-        {
-            diagnostics.Add(new FlowGraphDiagnostic(
-                FlowGraphDiagnosticCode.MissingDestinationNode,
-                FlowGraphDiagnosticSeverity.Error,
-                $"Connection '{edgeId}' refers to missing destination node '{destination.NodeId}'.",
-                NodeId: destination.NodeId,
-                EdgeId: edgeId,
-                SourcePort: source.PortId,
-                DestinationPort: destination.PortId));
-        }
-        else if (!destinationNode.Descriptor.TryGetPort(
-                     destination.PortId,
-                     out destinationPort))
-        {
-            diagnostics.Add(new FlowGraphDiagnostic(
-                FlowGraphDiagnosticCode.MissingDestinationPort,
-                FlowGraphDiagnosticSeverity.Error,
-                $"Node '{destination.NodeId}' has no destination port '{destination.PortId}'.",
-                NodeId: destination.NodeId,
-                EdgeId: edgeId,
-                SourcePort: source.PortId,
-                DestinationPort: destination.PortId));
-        }
-
-        if (sourcePort is not null && destinationPort is not null)
-        {
-            var existingSourceConnections = _connections.Count(connection =>
-                connection.Source == source);
-            var existingDestinationConnections = _connections.Count(connection =>
-                connection.Destination == destination);
-            var contract = FlowConnectionValidator.Default.Validate(
-                sourcePort,
-                destinationPort,
-                existingDestinationConnections,
-                existingSourceConnections);
-            diagnostics.AddRange(contract.Diagnostics.Select(diagnostic =>
-                ToGraphDiagnostic(diagnostic, edgeId, source.NodeId)));
-        }
-
-        if (diagnostics.Count > 0)
-        {
-            return new FlowGraphConnectionResult(false, this, SortDiagnostics(diagnostics));
-        }
-
-        return new FlowGraphConnectionResult(
-            true,
-            new FlowGraph(
-                _nodes,
-                _connections.Append(new FlowConnection(edgeId, source, destination)),
-                _subgraphs),
-            []);
-    }
+        FlowPortReference destination) =>
+        FlowGraphConnectionAttempt.TryConnect(
+            edgeId,
+            source,
+            destination,
+            _nodes,
+            _connections,
+            _subgraphs);
 
     /// <summary>
     /// Attempts to connect two ports using a new stable edge identity.
@@ -336,30 +251,7 @@ public sealed class FlowGraph
     {
         ArgumentNullException.ThrowIfNull(roots);
         var known = _nodes.Select(node => node.Id).ToFrozenSet();
-        var adjacency = BuildAdjacency();
-        var result = new HashSet<NodeId>();
-        var pending = new Queue<NodeId>();
-        foreach (var root in roots.Where(known.Contains).OrderBy(nodeId => nodeId))
-        {
-            if (result.Add(root))
-            {
-                pending.Enqueue(root);
-            }
-        }
-
-        while (pending.Count > 0)
-        {
-            var current = pending.Dequeue();
-            foreach (var next in adjacency[current])
-            {
-                if (result.Add(next))
-                {
-                    pending.Enqueue(next);
-                }
-            }
-        }
-
-        return result.ToFrozenSet();
+        return FlowGraphReachability.ReachableFrom(BuildAdjacency(), known, roots);
     }
 
     /// <summary>
